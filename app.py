@@ -502,7 +502,10 @@ def evaluate_kigaku_formations(birth_star, current_stars, breaker_branch, mode="
 # ==========================================
 def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, kigaku_data, tdn_data=None, loai_ban="日家", cung_status=None):
     luoi_lac_thu = [[4, 9, 2], [3, 5, 7], [8, 1, 6]]
-    
+
+    GATE_SHORT = {"休门": "休", "生门": "生", "伤门": "伤", "杜门": "杜", "景门": "景", "死门": "死", "惊门": "惊", "开门": "开"}
+    DEITY_SHORT = {"值符": "符", "螣蛇": "蛇", "太阴": "阴", "六合": "合", "勾陈": "勾", "朱雀": "雀", "九地": "地", "九天": "天"}
+
     tbl_w, tbl_h = "100%", "100%"
     f_can = "5.5cqw"       
     f_k_star = "5.5cqw"    
@@ -520,13 +523,13 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
         .top-right-panel {{ position: absolute; top: 1cqw; right: 1.5cqw; display: flex; flex-direction: row-reverse; gap: 1cqw; align-items: flex-start;}}
         .formation-item {{ display: flex; flex-direction: column; align-items: center; justify-content: flex-start; font-weight: bold; color: #000; font-size: 2.4cqw;}}
         
-        .bottom-left-stems {{ position: absolute; bottom: 1.5cqw; left: 1.5cqw; display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; }}
+        .top-left-stems {{ position: absolute; top: 1.5cqw; left: 1.5cqw; display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; }}
         
-        .bottom-right-godgate {{ position: absolute; bottom: 1.5cqw; right: 1.5cqw; display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; font-size: {f_can}; font-weight: bold; line-height: 1; }}
+        .bottom-left-godgate {{ position: absolute; bottom: 1.5cqw; left: 1.5cqw; display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; font-size: {f_can}; font-weight: bold; line-height: 1; }}
         
-        .kigaku-col {{ position: absolute; top: 1cqw; left: 1cqw; display: flex; flex-direction: column; }}
-        .k-row {{ display: flex; flex-direction: row; align-items: flex-start; gap: 1cqw;}}
-        .k-star {{ font-size: {f_k_star}; font-weight: bold; width: 3cqw; text-align: center; line-height: 1;}}
+        .kigaku-col {{ position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; }}
+        .k-row {{ display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 1cqw; }}
+        .k-star {{ font-size: {f_k_star}; font-weight: bold; text-align: center; line-height: 1; }}
     </style>
 
     <div class="responsive-container">
@@ -554,7 +557,7 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
             ds_val, ds_col = k_d['stars']['d']
             ds_decor = "underline" if k_d.get('honmei') else "none"
             kigaku_html = f'<div class="kigaku-col"><div class="k-row"><div class="k-star" style="color:{ds_col}; text-decoration:{ds_decor}; text-decoration-color:#000000; text-underline-offset:3px; text-decoration-thickness:2px;">{ds_val}</div></div></div>'
-            stems_html = f'<div class="bottom-left-stems"><div style="{t_style}">{t_can}</div><div style="{d_style}">{d_can}</div></div>'
+            stems_html = f'<div class="top-left-stems"><div style="{t_style}">{t_can}</div><div style="{d_style}">{d_can}</div></div>'
 
             if p == 5:
                 wudun_html = ""
@@ -601,7 +604,9 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
                 html += f'<td class="qmdj-td">{kigaku_html}{wudun_html}{stems_html}{center_hex_html}</td>'
             else:
                 than_km = d.get('than', '')
-                godgate_html = f'<div class="bottom-right-godgate"><div style="color:#666666;">{than_km}</div><div style="color:{mon_col};">{mon_km}</div></div>'
+                than_short = DEITY_SHORT.get(than_km, than_km)
+                mon_short = GATE_SHORT.get(mon_km, mon_km)
+                godgate_html = f'<div class="bottom-left-godgate"><div style="color:#666666;">{than_short}</div><div style="color:{mon_col};">{mon_short}</div></div>'
                 form_html = ""
                 if cung_status and p in cung_status and cung_status[p]:
                     items = "".join([f"<div class='formation-item' style='color:{f_color};'>{f_name}</div>" for f_name, f_color in cung_status[p]])
