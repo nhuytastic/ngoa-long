@@ -87,6 +87,7 @@ def get_xun_leader(can, chi):
     return {"子":"戊", "戌":"己", "申":"庚", "午":"辛", "辰":"壬", "寅":"癸"}[dia_chi[(dia_chi.index(chi) - thien_can.index(can)) % 12]]
 
 def get_hour_nine_star(day_branch, hour_branch, dun_type):
+    """Cửu cung giờ theo Thiên Thời"""
     hb_idx = dia_chi.index(hour_branch) 
     start_star = 1 if day_branch in ["子","午","卯","酉"] else (4 if day_branch in ["辰","戌","丑","未"] else 7)
     if dun_type == "阴遁": start_star = 7 if day_branch in ["辰","戌","丑","未"] else (4 if day_branch in ["寅","申","巳","亥"] else 1)
@@ -94,12 +95,37 @@ def get_hour_nine_star(day_branch, hour_branch, dun_type):
     return 9 if res == 0 else res
 
 def calculate_correct_ju(nguyen, can_gio, chi_gio, tiet_khi):
+    """Cục số Thời Bàn theo Thiên Thời"""
     base_ju_dict = {"夏至":9,"小暑":7,"大暑":6,"立秋":5,"处暑":6,"白露":5,"秋分":4,"寒露":9,"霜降":8,"立冬":7,"小雪":2,"大雪":1,"冬至":1,"小寒":3,"大寒":4,"立春":5,"雨水":4,"惊蛰":5,"春分":6,"清明":1,"谷雨":2,"立夏":3,"小满":8,"芒种":9}
     yin_dun_terms = ["夏至", "小暑", "大暑", "立秋", "处暑", "白露", "秋分", "寒露", "霜降", "立冬", "小雪", "大雪"]
     dun_type = -1 if tiet_khi in yin_dun_terms else 1
     tuan_index = ((thien_can.index(can_gio) - dia_chi.index(chi_gio)) % 12) // 2
     nguyen_multiplier = 0 if nguyen == "上" else 1 if nguyen == "中" else 2
     raw_ju = base_ju_dict[tiet_khi] + (dun_type * (tuan_index + 6 * nguyen_multiplier))
+    return (raw_ju - 1) % 9 + 1
+
+def get_hour_nine_star_book(day_branch, hour_branch, dun_type):
+    """Cửu cung giờ theo Địa Lợi"""
+    hb_idx = dia_chi.index(hour_branch)
+    if dun_type == "阳遁":
+        start_star = 1 if day_branch in ["子","午","卯","酉"] else (4 if day_branch in ["辰","戌","丑","未"] else 7)
+        res = (start_star + hb_idx) % 9
+    else:
+        start_star = 9 if day_branch in ["子","午","卯","酉"] else (6 if day_branch in ["辰","戌","丑","未"] else 3)
+        res = (start_star - hb_idx) % 9
+    return 9 if res == 0 else res
+
+def calculate_correct_ju_book(nguyen, can_gio, chi_gio, tiet_khi):
+    """Cục số Thời Bàn theo Địa Lợi"""
+    base_ju_dict_book = {
+        "夏至":9,"小暑":8,"大暑":7,"立秋":2,"处暑":1,"白露":9,"秋分":7,"寒露":6,"霜降":5,"立冬":6,"小雪":5,"大雪":4,
+        "冬至":1,"小寒":2,"大寒":3,"立春":8,"雨水":9,"惊蛰":1,"春分":3,"清明":4,"谷雨":5,"立夏":4,"小满":5,"芒种":6
+    }
+    yin_dun_terms = ["夏至", "小暑", "大暑", "立秋", "处暑", "白露", "秋分", "寒露", "霜降", "立冬", "小雪", "大雪"]
+    dun_type = -1 if tiet_khi in yin_dun_terms else 1
+    tuan_index = ((thien_can.index(can_gio) - dia_chi.index(chi_gio)) % 12) // 2
+    nguyen_multiplier = 0 if nguyen == "上" else 1 if nguyen == "中" else 2
+    raw_ju = base_ju_dict_book[tiet_khi] + (dun_type * (tuan_index + 6 * nguyen_multiplier))
     return (raw_ju - 1) % 9 + 1
 
 def get_wushu_dun(day_stem, hour_branch):
@@ -465,6 +491,32 @@ def calculate_center_hexagram(cung_data, menh_cung, p_circle, sel_hour=None, sel
         'final_color': final_color
     }
 
+def calculate_direction_hexagrams(cung_data, cung_phi_tinh, dun_type):
+    if cung_phi_tinh == 5:
+        global_lower_gate = "杜门" if dun_type == "阳遁" else "开门"
+    else:
+        global_lower_gate = cung_data[cung_phi_tinh]['mon']
+
+    global_lower_tri = GATE_TO_TRIGRAM.get(global_lower_gate, "天")
+    eval_color_map = {"〇": "#CC0000", "△": "#D4AF37", "✕": "#000000"}
+
+    dir_hex_data = {}
+    for p in range(1, 10):
+        if p == 5:
+            continue
+        upper_tri = TIEN_THIEN_MAP[p]
+        hex_bits = list(TRIGRAM_TO_BITS[global_lower_tri] + TRIGRAM_TO_BITS[upper_tri])
+        hex_num, hex_name = HEX_CHINESE_DICT[(upper_tri, global_lower_tri)]
+        hex_eval = EVAL_DICT[upper_tri][global_lower_tri]
+        dir_hex_data[p] = {
+            'bits': hex_bits,
+            'num': hex_num,
+            'name': hex_name,
+            'eval': hex_eval,
+            'color': eval_color_map[hex_eval]
+        }
+    return dir_hex_data
+
 def evaluate_kigaku_formations(birth_star, current_stars, breaker_branch, mode="日家"):
     k_data = {i: {'stars': {}, 'honmei': False} for i in range(1, 10)}
     
@@ -500,12 +552,11 @@ def evaluate_kigaku_formations(birth_star, current_stars, breaker_branch, mode="
 # ==========================================
 # 5. GIAO DIỆN HTML RENDER
 # ==========================================
-def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, kigaku_data, tdn_data=None, loai_ban="日家", cung_status=None):
+def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, kigaku_data, tdn_data=None, loai_ban="日家", cung_status=None, dir_hex_data=None):
     luoi_lac_thu = [[4, 9, 2], [3, 5, 7], [8, 1, 6]]
-
     GATE_SHORT = {"休门": "休", "生门": "生", "伤门": "伤", "杜门": "杜", "景门": "景", "死门": "死", "惊门": "惊", "开门": "开"}
-    DEITY_SHORT = {"值符": "符", "螣蛇": "蛇", "太阴": "阴", "六合": "合", "勾陈": "勾", "朱雀": "雀", "九地": "地", "九天": "天"}
-
+    DEITY_SHORT = {"值符": "符", "螣蛇": "蛇", "太阴": "阴", "六合": "合", "勾陈": "陈", "朱雀": "雀", "九地": "地", "九天": "天"}
+    
     tbl_w, tbl_h = "100%", "100%"
     f_can = "5.5cqw"       
     f_k_star = "5.5cqw"    
@@ -535,6 +586,24 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
     <div class="responsive-container">
         <div class="qmdj-wrapper">
     """
+
+    def build_hex_block(bits, num, name, color, hao_idx=None, final_color=None):
+        lines_html = ""
+        for idx, b in enumerate(bits):  # 0..5 (Hào 1 dưới cùng -> Hào 6 trên cùng)
+            bar_color = final_color if (hao_idx is not None and idx == hao_idx and final_color) else color
+            if b == 1:
+                lines_html += f"<div style='flex: 1; display: flex; align-items: center; width: 100%;'><div style='width: 100%; height: 0.9cqw; background-color: {bar_color};'></div></div>"
+            else:
+                lines_html += f"<div style='flex: 1; display: flex; align-items: center; justify-content: space-between; width: 100%;'><div style='width: 42%; height: 0.9cqw; background-color: {bar_color};'></div><div style='width: 42%; height: 0.9cqw; background-color: {bar_color};'></div></div>"
+        return (
+            f"<div style='display: flex; flex-direction: row; align-items: stretch; height: 100%; gap: 0.4cqw;'>"
+            f"<div style='display: flex; flex-direction: column; height: 100%; align-items: flex-end; color: {color}; font-weight: bold;'>"
+            f"<div style='height: 50%; display: flex; align-items: center; justify-content: flex-end; font-size: 2.9cqw; line-height: 1;'>{num}</div>"
+            f"<div style='height: 50%; display: flex; align-items: center; justify-content: flex-end; font-size: 2.9cqw; line-height: 1; white-space: nowrap;'>{name}</div>"
+            f"</div>"
+            f"<div style='display: flex; flex-direction: column-reverse; height: 100%; width: 4.2cqw;'>{lines_html}</div>"
+            f"</div>"
+        )
 
     html += '<table class="qmdj-table">'
     for row in luoi_lac_thu:
@@ -568,24 +637,6 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
                         wudun_html = f"<div style='position: absolute; top: 1cqw; right: 1.5cqw; color: #666666; font-size: {f_form}; text-align: right; line-height: 1.4; font-weight: bold;'>{'<br>'.join(final_ss)}</div>"
 
                     if center_hex:
-                        def build_hex_block(bits, num, name, color, hao_idx=None, final_color=None):
-                            lines_html = ""
-                            for idx, b in enumerate(bits):  # 0..5 (Hào 1 dưới cùng -> Hào 6 trên cùng)
-                                bar_color = final_color if (hao_idx is not None and idx == hao_idx and final_color) else color
-                                if b == 1:
-                                    lines_html += f"<div style='flex: 1; display: flex; align-items: center; width: 100%;'><div style='width: 100%; height: 0.9cqw; background-color: {bar_color};'></div></div>"
-                                else:
-                                    lines_html += f"<div style='flex: 1; display: flex; align-items: center; justify-content: space-between; width: 100%;'><div style='width: 42%; height: 0.9cqw; background-color: {bar_color};'></div><div style='width: 42%; height: 0.9cqw; background-color: {bar_color};'></div></div>"
-                            return (
-                                f"<div style='display: flex; flex-direction: row; align-items: stretch; height: 100%; gap: 0.4cqw;'>"
-                                f"<div style='display: flex; flex-direction: column; height: 100%; align-items: flex-end; color: {color}; font-weight: bold;'>"
-                                f"<div style='height: 50%; display: flex; align-items: center; justify-content: flex-end; font-size: 2.9cqw; line-height: 1;'>{num}</div>"
-                                f"<div style='height: 50%; display: flex; align-items: center; justify-content: flex-end; font-size: 2.9cqw; line-height: 1; white-space: nowrap;'>{name}</div>"
-                                f"</div>"
-                                f"<div style='display: flex; flex-direction: column-reverse; height: 100%; width: 4.2cqw;'>{lines_html}</div>"
-                                f"</div>"
-                            )
-
                         init_block = build_hex_block(
                             center_hex['init_bits'],
                             center_hex['init_num'],
@@ -611,7 +662,16 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
                 if cung_status and p in cung_status and cung_status[p]:
                     items = "".join([f"<div class='formation-item' style='color:{f_color};'>{f_name}</div>" for f_name, f_color in cung_status[p]])
                     form_html = f"<div class='top-right-panel'>{items}</div>"
-                html += f'<td class="qmdj-td">{kigaku_html}{form_html}{stems_html}{godgate_html}</td>'
+                dir_hex_html = ""
+                if dir_hex_data and p in dir_hex_data:
+                    dh = dir_hex_data[p]
+                    dir_block = build_hex_block(dh['bits'], dh['num'], dh['name'], dh['color'])
+                    dir_hex_html = (
+                        f"<div style='position: absolute; bottom: 1.5cqw; right: 1.8cqw; height: 11.5cqw; display: flex; flex-direction: row; align-items: stretch;'>"
+                        f"{dir_block}"
+                        f"</div>"
+                    )
+                html += f'<td class="qmdj-td">{kigaku_html}{form_html}{stems_html}{godgate_html}{dir_hex_html}</td>'
         html += "</tr>"
     html += "</table></div></div>"
     return html
@@ -685,6 +745,10 @@ else:
     wl_dun = base_dun
     wl_ju = calculate_correct_ju(wl_yuan, wl_can, wl_chi, wl_jieqi)
     actual_daily_star = get_hour_nine_star(chi_ngay_str, wl_chi, wl_dun)
+    # Phương pháp mới (trang 110 & 112–113) - chỉ dùng để tính quẻ dịch 8 hướng & hiển thị cục số mới trên tiêu đề
+    wl_dun_book = base_dun
+    wl_ju_book = calculate_correct_ju_book(wl_yuan, wl_can, wl_chi, wl_jieqi)
+    actual_hour_star_book = get_hour_nine_star_book(chi_ngay_str, wl_chi, wl_dun_book)
     is_nhuan_period = False
 
 # 3. GHI ĐÈ DỮ LIỆU TỪ MENU LỰA CHỌN
@@ -708,7 +772,7 @@ if loai_ban == "日家":
     nhuan_str = "Nhuận " if is_nhuan_period else ""
     sub_title = f"<h4 style='margin-top:0px; margin-bottom:15px; font-family:sans-serif; color: {title_color}; font-weight: {font_weight}; font-size: 16px; text-align: center;'>阴历: {nhuan_str}{l_day}/{l_month} | {ngay_can_chi}日 | {wl_jieqi} {wl_yuan}元 | {wl_dun}{wl_ju}局</h4>"
 else:
-    sub_title = f"<h4 style='margin-top:0px; margin-bottom:15px; font-family:sans-serif; color: #555; font-weight: normal; font-size: 16px; text-align: center;'>阴历: {l_day}/{l_month} | {ngay_can_chi}日 {wl_can}{wl_chi}时 | {wl_jieqi} {wl_yuan}元 | {wl_dun}{wl_ju}局</h4>"
+    sub_title = f"<h4 style='margin-top:0px; margin-bottom:15px; font-family:sans-serif; color: #555; font-weight: normal; font-size: 16px; text-align: center;'>阴历: {l_day}/{l_month} | {ngay_can_chi}日 {wl_can}{wl_chi}时 | {wl_jieqi} {wl_yuan}元 | {wl_dun}{wl_ju}局 | {wl_dun_book}{wl_ju_book}局</h4>"
 
 # 5. LẬP BÀN VÀ PHÂN TÍCH
 data, p_circle, cung_phi_tinh, p_land = lap_que_wolong(wl_can, wl_chi, wl_dun, wl_ju, actual_daily_star)
@@ -718,10 +782,16 @@ stem_colors, mon_colors = analyze_wolong_board(data, can_tuan)
 cung_st = analyze_formations(data, can_tuan, p_land)
 title = ""
 
-# Tính Quẻ Dịch ở Trung Cung (chỉ cho Thời Bàn)
+# Tính Quẻ Dịch ở Trung Cung (chỉ cho Thời Bàn) & Quẻ Dịch 8 hướng
 center_hex = None
 if loai_ban == "时家":
     center_hex = calculate_center_hexagram(data, user_menh_cung, p_circle, selected_hour, selected_minute)
+    # Quẻ 8 hướng Thời Bàn: lập bàn ngầm theo cục số mới & cửu cung giờ mới
+    data_book, _, cung_phi_tinh_book, _ = lap_que_wolong(wl_can, wl_chi, wl_dun_book, wl_ju_book, actual_hour_star_book)
+    dir_hex_data = calculate_direction_hexagrams(data_book, cung_phi_tinh_book, wl_dun_book)
+else:
+    # Quẻ 8 hướng Nhật Bàn: giữ nguyên theo cửu cung ngày & cục số ngày cũ
+    dir_hex_data = calculate_direction_hexagrams(data, cung_phi_tinh, wl_dun)
 
 # 6. KHÍ HỌC
 cung_day_stars = {p: data[p]['day_star'] for p in range(1, 10)}
@@ -733,7 +803,7 @@ tdn_data = None
 if loai_ban == "时家":
     tdn_data = get_tdn_data(l_month, l_day, chi_gio_idx, is_leap)
     
-qimen_board_html = render_html_table(data, center_hex, stem_colors, mon_colors, can_tuan, kigaku_data, tdn_data, loai_ban, cung_st)
+qimen_board_html = render_html_table(data, center_hex, stem_colors, mon_colors, can_tuan, kigaku_data, tdn_data, loai_ban, cung_st, dir_hex_data)
 
 combined_html = f"""
 <div style="width: 100%; max-width: 450px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 10px;">
