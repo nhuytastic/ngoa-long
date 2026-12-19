@@ -729,9 +729,9 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
                 if table16_center:
                     t16_t, t16_d, t16_col = table16_center
                     t16_html = (
-                        f"<div style='position: absolute; top: 1cqw; right: 1.5cqw; "
-                        f"color: {t16_col}; font-size: {f_form}; text-align: center; "
-                        f"line-height: 1.25; font-weight: bold;'>"
+                        f"<div style='position: absolute; top: 1.5cqw; right: 1.5cqw; "
+                        f"display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; "
+                        f"color: {t16_col}; font-size: {f_can}; line-height: 1; font-weight: bold;'>"
                         f"<div>{t16_t}</div><div>{t16_d}</div></div>"
                     )
 
@@ -930,6 +930,10 @@ huong_list = {"": None, "坎 (345 - 15)": 1, "艮 (15 - 75)": 8, "震 (75 - 105)
 can_list = ["", "甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 mon_list = ["", "休门", "生门", "伤门", "杜门", "景门", "死门", "惊门", "开门"]
 
+def fmt_scan_stem(raw_can, tuan_can):
+    """Chỉ đổi hiển thị Tuần Thủ thành 甲 ở kết quả Dụng Sự."""
+    return "甲" if raw_can == tuan_can else raw_can
+
 with st.container():
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
     
@@ -944,11 +948,14 @@ with st.container():
     # HÀNG 2: Thiên Thời -> Nhân Hòa -> Địa Lợi -> Nhật Bàn -> Cát Thời
     _, c11, c12, c_dialoi, c13, c15, _ = st.columns([0.1, 1, 1, 1, 1, 1, 0.1])
     loc_thien_thoi = c11.selectbox("天时 (Thiên Thời)", options=["", "吉"])
-    loc_nhan_hoa = c12.selectbox("人和 (Nhân Hòa)", options=["", "吉"])
-    loc_dia_loi = c_dialoi.selectbox("地利 (Địa Lợi)", options=["", "吉"])
+    
+    options_nhan_hoa = ["", "个人", "综合", "两者"] if loai_ban == "时家" else ["", "个人"]
+    loc_nhan_hoa = c12.selectbox("人和 (Nhân Hòa)", options=options_nhan_hoa)
+    
+    loc_dia_loi = c_dialoi.selectbox("地利 (Địa Lợi)", options=["", "易经", "八门", "两者"])
     
     options_thoi = ["", "吉"] if loai_ban == "时家" else [""]
-    options_cat_thoi = ["", "五遁", "易經"] if loai_ban == "时家" else [""] 
+    options_cat_thoi = ["", "天时", "地利", "两者"] if loai_ban == "时家" else [""] 
     
     loc_cat_nhat = c13.selectbox("天-人-地 (Nhật Bàn)", options=options_thoi, disabled=(loai_ban=="日家"))
     loc_cat_thoi = c15.selectbox("吉时 (Cát Thời)", options=options_cat_thoi, disabled=(loai_ban=="日家"))
@@ -970,9 +977,10 @@ if st.button("TÌM KIẾM", use_container_width=True):
             if len(results) >= 10: break 
             
             loops += 1
-            wd_status = ""
-            wd_text_in_ra = ""
             center_hex_scan = None
+            new_hour_kigaku_scan = None
+            dir_hex_scan = None
+            t16_t_scan, t16_d_scan, t16_col_scan = "", "", "#000000"
             
             if loai_ban == "日家":
                 current_scan_dt += timedelta(days=1)
@@ -982,6 +990,10 @@ if st.button("TÌM KIẾM", use_container_width=True):
                 wl_ju_s = day_star_s
                 scan_data, p_circle_scan, cung_phi_tinh_scan, p_land_scan = lap_que_wolong(can_ngay_scan, chi_ngay_scan, wl_dun_s, wl_ju_s, day_star_s)
                 can_tuan_scan = get_xun_leader(can_ngay_scan, chi_ngay_scan)
+                
+                dir_hex_scan = calculate_direction_hexagrams(scan_data, cung_phi_tinh_scan, wl_dun_s)
+                t16_t_scan, t16_d_scan = get_table16_pairs(can_ngay_scan, chi_ngay_scan, wl_dun_s, wl_ju_s)[cung_phi_tinh_scan]
+                t16_col_scan = evaluate_stem_pair_color(t16_t_scan, t16_d_scan)
                 
                 time_str = f"{s_date.strftime('%d/%m/%Y')}"
                 c_str = f"{wl_dun_s} {wl_ju_s}局 | Ngày {can_ngay_scan}{chi_ngay_scan}"
@@ -994,26 +1006,38 @@ if st.button("TÌM KIẾM", use_container_width=True):
                 chi_gio_idx = 0 if current_scan_dt.hour >= 23 else (current_scan_dt.hour + 1) // 2 % 12
                 chi_gio_scan = dia_chi[chi_gio_idx]
                 
-                final_ss_scan, _, _, _, wd_status = get_tdn_data(l_month_s, l_day_s, chi_gio_idx, is_leap_s)
-                wd_text_in_ra = " ".join(final_ss_scan)
-                
                 if loc_gio and chi_gio_scan != loc_gio: continue
-                if loc_cat_thoi == "五遁" and wd_status not in ("吉", "平"): continue
                     
                 can_gio_scan = get_wushu_dun(can_ngay_scan, chi_gio_scan)
                 wl_ju_s = calculate_correct_ju(wl_yuan_s, can_gio_scan, chi_gio_scan, wl_jieqi_s)
                 daily_star_scan = get_hour_nine_star(chi_ngay_scan, chi_gio_scan, wl_dun_s)
+
+                # Phương pháp mới (trang 110 & 112–113)
+                wl_ju_book_s = calculate_correct_ju_book(wl_yuan_s, can_gio_scan, chi_gio_scan, wl_jieqi_s)
+                hour_star_book_s = get_hour_nine_star_book(chi_ngay_scan, chi_gio_scan, wl_dun_s)
                 
                 scan_data, p_circle_scan, cung_phi_tinh_scan, p_land_scan = lap_que_wolong(can_gio_scan, chi_gio_scan, wl_dun_s, wl_ju_s, daily_star_scan)
                 can_tuan_scan = get_xun_leader(can_gio_scan, chi_gio_scan)
 
+                # Bàn ngầm theo cục số mới & cửu cung giờ mới
+                data_book_scan, _, cung_phi_tinh_book_scan, _ = lap_que_wolong(can_gio_scan, chi_gio_scan, wl_dun_s, wl_ju_book_s, hour_star_book_s)
+                dir_hex_scan = calculate_direction_hexagrams(data_book_scan, cung_phi_tinh_book_scan, wl_dun_s)
+                hour_stars_book_scan_map = {p: data_book_scan[p]['day_star'] for p in range(1, 10)}
+                new_hour_kigaku_scan = evaluate_new_hour_kigaku(day_star_s, hour_stars_book_scan_map)
+                t16_t_scan, t16_d_scan = get_table16_pairs(can_gio_scan, chi_gio_scan, wl_dun_s, wl_ju_book_s)[cung_phi_tinh_book_scan]
+                t16_col_scan = evaluate_stem_pair_color(t16_t_scan, t16_d_scan)
+
                 center_hex_scan = calculate_center_hexagram(scan_data, user_menh_cung, p_circle_scan)
-                if loc_cat_thoi == "易經":
+
+                # LỌC 吉时 (CÁT THỜI)
+                if loc_cat_thoi in ("天时", "两者") and t16_col_scan != "#CC0000":
+                    continue
+                if loc_cat_thoi in ("地利", "两者"):
                     if not center_hex_scan or center_hex_scan['init_eval'] not in ("〇", "△"):
                         continue
                 
                 time_str = f"{current_scan_dt.strftime('%d/%m/%Y')} {current_scan_dt.strftime('%H:%M')}"
-                c_str = f"Ngày {can_ngay_scan}{chi_ngay_scan} {can_gio_scan}{chi_gio_scan}时 | {wl_dun_s}{wl_ju_s}局"
+                c_str = f"Ngày {can_ngay_scan}{chi_ngay_scan} {can_gio_scan}{chi_gio_scan}时 | {wl_dun_s}{wl_ju_s}局 | {wl_dun_s}{wl_ju_book_s}局"
 
             stem_colors_scan, mon_colors_scan = analyze_wolong_board(scan_data, can_tuan_scan)
             cung_st_scan = analyze_formations(scan_data, can_tuan_scan, p_land_scan)
@@ -1053,13 +1077,19 @@ if st.button("TÌM KIẾM", use_container_width=True):
                 if loc_thien_thoi == "吉":
                     if stem_colors_scan.get(p, "#000000") == "#000000": return False
                     
-                # 3. LỌC NHÂN HÒA
-                if loc_nhan_hoa == "吉":
+                # 3. LỌC NHÂN HÒA (个人 / 综合 / 两者)
+                if loc_nhan_hoa in ("个人", "两者"):
                     _, current_k_col = kigaku_data_scan[p]['stars']['d']
                     if current_k_col == "#000000": return False
+                if loai_ban == "时家" and loc_nhan_hoa in ("综合", "两者"):
+                    _, new_k_col = new_hour_kigaku_scan[p]
+                    if new_k_col != "#CC0000": return False
 
-                # 4. LỌC ĐỊA LỢI
-                if loc_dia_loi == "吉":
+                # 4. LỌC ĐỊA LỢI (易经 / 八门 / 两者)
+                if loc_dia_loi in ("易经", "两者"):
+                    dh_p = dir_hex_scan.get(p) if dir_hex_scan else None
+                    if not dh_p or dh_p['eval'] not in ("〇", "△"): return False
+                if loc_dia_loi in ("八门", "两者"):
                     if mon_colors_scan.get(p, "#000000") == "#000000": return False
 
                 # 5. LỌC CÁT NHẬT (Thiên Địa Can cát + Nhân Hòa cát + Bát Môn cát)
@@ -1090,20 +1120,32 @@ if st.button("TÌM KIẾM", use_container_width=True):
                 res_mon = scan_data[target_palace]['mon']
                 res_mon_col = mon_colors_scan.get(target_palace, "#000000")
                 res_than = scan_data[target_palace]['than']
-                res_thien = scan_data[target_palace]['thien']
-                res_dia = scan_data[target_palace]['dia']
+                res_thien_disp = fmt_scan_stem(scan_data[target_palace]['thien'], can_tuan_scan)
+                res_dia_disp = fmt_scan_stem(scan_data[target_palace]['dia'], can_tuan_scan)
                 res_stem_col = stem_colors_scan.get(target_palace, "#000000")
-                res_stems_html = f"<span style='color:{res_stem_col}; font-weight:bold;'>{res_thien}</span>/<span style='color:{res_stem_col}; font-weight:bold;'>{res_dia}</span>"
+                res_stems_html = f"<span style='color:{res_stem_col}; font-weight:bold;'>{res_thien_disp}</span>/<span style='color:{res_stem_col}; font-weight:bold;'>{res_dia_disp}</span>"
 
                 d_star_val, d_star_col = kigaku_data_scan[target_palace]['stars']['d']
                 d_decor = "underline" if kigaku_data_scan[target_palace].get('honmei') else "none"
                 d_style = f"color:{d_star_col}; font-weight:bold; font-size:16px; text-decoration:{d_decor}; text-decoration-color:#000000; text-underline-offset:2px; text-decoration-thickness:2px;"
-                kigaku_result_html = f" | Cửu Tinh: <span style='{d_style}'>{d_star_val}</span>"
+                if loai_ban == "时家" and new_hour_kigaku_scan:
+                    n_star_val, n_star_col = new_hour_kigaku_scan[target_palace]
+                    n_style = f"color:{n_star_col}; font-weight:bold; font-size:16px;"
+                    kigaku_result_html = f" | Cửu Tinh: <span style='{d_style}'>{d_star_val}</span> - <span style='{n_style}'>{n_star_val}</span>"
+                else:
+                    kigaku_result_html = f" | Cửu Tinh: <span style='{d_style}'>{d_star_val}</span>"
+
+                dir_hex_html = ""
+                if dir_hex_scan and target_palace in dir_hex_scan:
+                    dh_res = dir_hex_scan[target_palace]
+                    dir_hex_html = f" | <span style='color:{dh_res['color']}; font-weight:bold;'>{dh_res['num']} {dh_res['name']}</span>"
+
+                t16_res_html = f" | <span style='color:{t16_col_scan}; font-weight:bold;'>{t16_t_scan}/{t16_d_scan}</span>"
                 
                 day_board_html = ""
                 if loai_ban == "时家":
                     day_wl_ju = day_star_s
-                    day_scan_data, _, _, day_p_land = lap_que_wolong(can_ngay_scan, chi_ngay_scan, wl_dun_s, day_wl_ju, day_star_s)
+                    day_scan_data, _, day_cung_phi_tinh, day_p_land = lap_que_wolong(can_ngay_scan, chi_ngay_scan, wl_dun_s, day_wl_ju, day_star_s)
                     day_can_tuan = get_xun_leader(can_ngay_scan, chi_ngay_scan)
                     
                     day_stem_colors, day_mon_colors = analyze_wolong_board(day_scan_data, day_can_tuan)
@@ -1114,8 +1156,8 @@ if st.button("TÌM KIẾM", use_container_width=True):
                     
                     d_mon = day_scan_data[target_palace]['mon']
                     d_than = day_scan_data[target_palace]['than']
-                    d_thien = day_scan_data[target_palace]['thien']
-                    d_dia = day_scan_data[target_palace]['dia']
+                    d_thien_disp = fmt_scan_stem(day_scan_data[target_palace]['thien'], day_can_tuan)
+                    d_dia_disp = fmt_scan_stem(day_scan_data[target_palace]['dia'], day_can_tuan)
                     
                     d_mon_col = day_mon_colors.get(target_palace, "#000000")
                     d_stem_col = day_stem_colors.get(target_palace, "#000000")
@@ -1133,11 +1175,17 @@ if st.button("TÌM KIẾM", use_container_width=True):
                             day_cc_items.append(f"<span style='color:{f_color}; font-weight:bold;'>{clean_name}</span>")
                         day_cc_html = " | " + ", ".join(day_cc_items)
 
-                    day_stems_html = f"<span style='color:{d_stem_col}; font-weight:bold;'>{d_thien}</span>/<span style='color:{d_stem_col}; font-weight:bold;'>{d_dia}</span>"
-                    day_board_html = f"&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↳ <b>[Nhật Bàn]</b> | {day_stems_html} | <span style='color:{d_mon_col}; font-weight:bold;'>{d_mon}</span> | <span style='color:#666666; font-weight:bold;'>{d_than}</span>{day_cc_html}{kigaku_day_html}"
+                    dt16_t, dt16_d = get_table16_pairs(can_ngay_scan, chi_ngay_scan, wl_dun_s, day_wl_ju)[day_cung_phi_tinh]
+                    dt16_col = evaluate_stem_pair_color(dt16_t, dt16_d)
+                    day_t16_html = f" | <span style='color:{dt16_col}; font-weight:bold;'>{dt16_t}/{dt16_d}</span>"
+
+                    day_stems_html = f"<span style='color:{d_stem_col}; font-weight:bold;'>{d_thien_disp}</span>/<span style='color:{d_stem_col}; font-weight:bold;'>{d_dia_disp}</span>"
+                    day_board_html = f"&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↳ <b>[Nhật Bàn]</b> | {day_stems_html} | <span style='color:{d_mon_col}; font-weight:bold;'>{d_mon}</span> | <span style='color:#666666; font-weight:bold;'>{d_than}</span>{day_cc_html}{kigaku_day_html}{day_t16_html}"
+
                 res_hex_html = ""
                 if loai_ban == "时家" and center_hex_scan:
                     res_hex_html = f" | <span style='color:{center_hex_scan['init_color']}; font-weight:bold;'>{center_hex_scan['init_num']} {center_hex_scan['init_name']}</span>"
+
                 cach_cuc_html = ""
                 if cung_st_scan.get(target_palace):
                     cc_items = []
@@ -1145,20 +1193,20 @@ if st.button("TÌM KIẾM", use_container_width=True):
                         clean_name = re.sub(r"<[^>]+>", "", f_name)
                         cc_items.append(f"<span style='color:{f_color}; font-weight:bold;'>{clean_name}</span>")
                     cach_cuc_html = " | " + ", ".join(cc_items)
-                results.append((time_str, c_str, ten_cung, kigaku_result_html, res_mon, res_mon_col, res_than, day_board_html, res_stems_html, res_hex_html, wd_text_in_ra, cach_cuc_html))
+
+                results.append((time_str, c_str, ten_cung, kigaku_result_html, res_mon, res_mon_col, res_than, day_board_html, res_stems_html, dir_hex_html, t16_res_html, res_hex_html, cach_cuc_html))
 
         if results:
             st.success(f"**TÌM THẤY {len(results)} KẾT QUẢ:**")
-            for idx, (t_str, canchi_str, cung_str, kigaku_html, m_name, m_col, t_than, day_board_html, stems_html, hex_html, wd_text_in_ra, cc_html) in enumerate(results):
+            for idx, (t_str, canchi_str, cung_str, kigaku_html, m_name, m_col, t_than, day_board_html, stems_html, dir_hex_html, t16_html, hex_html, cc_html) in enumerate(results):
                 h_text = f" | Hướng: {cung_str}" if cung_str else ""
                 mon_html = f" | <span style='color:{m_col}; font-weight:bold;'>{m_name}</span>"
                 than_html = f" | <span style='color:#666666; font-weight:bold;'>{t_than}</span>" if t_than else ""
-                wd_html = f" | <span style='color:#666666; font-weight:bold;'>{wd_text_in_ra}</span>" if wd_text_in_ra else ""
                 
                 if loai_ban == "时家":
-                    st.markdown(f"{idx+1}. {t_str}{h_text} | {stems_html}{mon_html}{than_html}{cc_html}{kigaku_html}{hex_html}{wd_html}", unsafe_allow_html=True)
+                    st.markdown(f"{idx+1}. {t_str}{h_text} | {stems_html}{mon_html}{than_html}{cc_html}{kigaku_html}{dir_hex_html}{t16_html}{hex_html}", unsafe_allow_html=True)
                 else:
-                    st.markdown(f"{idx+1}. {t_str} | {canchi_str}{h_text} | {stems_html}{mon_html}{than_html}{cc_html}{kigaku_html}", unsafe_allow_html=True)
+                    st.markdown(f"{idx+1}. {t_str} | {canchi_str}{h_text} | {stems_html}{mon_html}{than_html}{cc_html}{kigaku_html}{dir_hex_html}{t16_html}", unsafe_allow_html=True)
                 if day_board_html:
                     st.markdown(day_board_html, unsafe_allow_html=True)
                 st.markdown("<div style='height: 5px;'></div>", unsafe_allow_html=True)
