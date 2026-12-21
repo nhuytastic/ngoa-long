@@ -1083,7 +1083,7 @@ with st.container():
 if st.button("TÌM KIẾM", use_container_width=True):
     with st.spinner('Đang quét dữ liệu tương lai...'):
         results = []
-        max_limit = 365 if loai_ban == "日家" else 1080 
+        max_limit = 365 if loai_ban == "日家" else 4380 
         
         if loai_ban == "时家":
             if user_dt.hour % 2 == 0: current_scan_dt = (user_dt - timedelta(hours=1)).replace(minute=0, second=0)
