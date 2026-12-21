@@ -136,7 +136,7 @@ def get_custom_lunar_day_data(solar_date):
     return l_month, l_day, is_leap, can, chi, dun_type, star, wl_jieqi, wl_yuan
 
 def get_hour_nine_star_book(day_branch, hour_branch, dun_type):
-    """Cửu cung giờ Lịch Dương (Âm Độn khởi 9 / 6 / 3)."""
+    """Cửu cung giờ Lịch Dương (Âm Độn khởi 9 / 6 / 3)"""
     hb_idx = dia_chi.index(hour_branch)
     if dun_type == "阳遁":
         start_star = 1 if day_branch in ["子","午","卯","酉"] else (4 if day_branch in ["辰","戌","丑","未"] else 7)
@@ -147,7 +147,7 @@ def get_hour_nine_star_book(day_branch, hour_branch, dun_type):
     return 9 if res == 0 else res
 
 def calculate_correct_ju_book(nguyen, can_gio, chi_gio, tiet_khi):
-    """Cục số Thời Bàn Lịch Dương."""
+    """Cục số Thời Bàn Lịch Dương"""
     base_ju_dict_book = {
         "夏至":9,"小暑":8,"大暑":7,"立秋":2,"处暑":1,"白露":9,"秋分":7,"寒露":6,"霜降":5,"立冬":6,"小雪":5,"大雪":4,
         "冬至":1,"小寒":2,"大寒":3,"立春":8,"雨水":9,"惊蛰":1,"春分":3,"清明":4,"谷雨":5,"立夏":4,"小满":5,"芒种":6
@@ -212,7 +212,6 @@ def get_solar_solstice(year, s_type, local_tz):
     return s.datetime().replace(tzinfo=timezone.utc).astimezone(local_tz).date()
 
 def get_closest_giap_ty(target_date):
-    """Tìm ngày Giáp Tý gần nhất; nếu khoảng cách bằng nhau thì lấy ngày sau."""
     gt_before, d_before = None, 0
     for i in range(60):
         d = target_date - timedelta(days=i)
@@ -230,13 +229,6 @@ def get_closest_giap_ty(target_date):
     return gt_before if d_before < d_after else gt_after
 
 def get_solar_360_day_data(solar_date, tz_hours=7):
-    """
-    阳历三百六十日 (Lịch Dương):
-    - Can Chi ngày thật từ sxtwl.
-    - Neo Giáp Tý gần Đông Chí / Hạ Chí nhất (cách >= 30 ngày thì nhuận 60 ngày).
-    - Khi nhuận: lặp giống hệt 2 tháng (Ngọ–Mùi hoặc Tý–Sửu), is_leap_4m = True suốt 4 tháng (120 ngày).
-    - Trả về: (is_leap_4m, can, chi, dun_type, star, wl_jieqi, wl_yuan)
-    """
     local_tz = timezone(timedelta(hours=tz_hours))
     day_obj = sxtwl.fromSolar(solar_date.year, solar_date.month, solar_date.day)
     gz = day_obj.getDayGZ()
@@ -267,10 +259,12 @@ def get_solar_360_day_data(solar_date, tz_hours=7):
     prev_interval_len = (a_prev - anchors[idx - 1][0]).days if idx > 0 else 180
     k = (solar_date - a_prev).days
 
-    is_leap_4m = (
-        (interval_len == 240 and k >= 165)
-        or (prev_interval_len == 240 and k < 45)
-    )
+    if interval_len == 240 and 180 <= k < 195:
+        leap_status = "black"
+    elif (interval_len == 240 and 225 <= k < 240) or (prev_interval_len == 240 and k < 45):
+        leap_status = "gold"
+    else:
+        leap_status = "normal"
 
     yang_jq = ["冬至", "小寒", "大寒", "立春", "雨水", "惊蛰", "春分", "清明", "谷雨", "立夏", "小满", "芒种"]
     yin_jq  = ["夏至", "小暑", "大暑", "立秋", "处暑", "白露", "秋分", "寒露", "霜降", "立冬", "小雪", "大雪"]
@@ -286,7 +280,6 @@ def get_solar_360_day_data(solar_date, tz_hours=7):
             wl_jieqi = yin_jq[k // 15]
         day_in_jq = k % 15
     else:
-        # 60 ngày lặp giống hệt 2 tháng trước (cả tiết khí, độn và cửu cung ngày)
         m = k - 180
         day_in_jq = m % 15
         if t_curr == "夏至":  # Lặp Ngọ–Mùi
@@ -309,7 +302,7 @@ def get_solar_360_day_data(solar_date, tz_hours=7):
                 wl_jieqi, dun_type, star = "大雪", "阴遁", (6 - (m - 45) - 1) % 9 + 1
 
     wl_yuan = "上" if day_in_jq < 5 else "中" if day_in_jq < 10 else "下"
-    return is_leap_4m, can, chi, dun_type, star, wl_jieqi, wl_yuan
+    return leap_status, can, chi, dun_type, star, wl_jieqi, wl_yuan
 
 def get_menh_cung(b_day_star, b_hour_star):
     """Đặt sao giờ sinh vào trung cung bay thuận, tìm vị trí sao ngày sinh ra Mệnh Cung"""
@@ -950,7 +943,7 @@ actual_date = user_dt.date() + timedelta(days=1) if user_dt.hour >= 23 else user
 
 # 1. Tính toán gốc: Lịch Âm (bàn chính) & Lịch Dương (quẻ 8 hướng, cửu cung dưới, 中宫天地干)
 l_month, l_day, is_leap, can_ngay_str, chi_ngay_str, base_dun, base_ju, wl_jieqi, wl_yuan = get_custom_lunar_day_data(actual_date)
-is_leap_4m, can_new, chi_new, dun_new, day_star_new, jieqi_new, yuan_new = get_solar_360_day_data(actual_date, selected_tz)
+leap_status, can_new, chi_new, dun_new, day_star_new, jieqi_new, yuan_new = get_solar_360_day_data(actual_date, selected_tz)
 ngay_can_chi = can_ngay_str + chi_ngay_str
 
 chi_gio_idx = 0 if user_dt.hour >= 23 else (user_dt.hour + 1) // 2 % 12
@@ -992,8 +985,12 @@ if manual_cuutinh != "Tùy Chọn":
 yin_color = "#D4AF37" if is_leap else "#555"
 yin_weight = "bold" if is_leap else "normal"
 nhuan_str = "Nhuận " if is_leap else ""
-new_ju_color = "#D4AF37" if is_leap_4m else "#555"
-new_ju_weight = "bold" if is_leap_4m else "normal"
+if leap_status == "gold":
+    new_ju_color, new_ju_weight = "#D4AF37", "bold"
+elif leap_status == "black":
+    new_ju_color, new_ju_weight = "#000000", "bold"
+else:
+    new_ju_color, new_ju_weight = "#555", "normal"
 
 if loai_ban == "日家":
     line_yin = f"阴历: {nhuan_str}{l_day}/{l_month} | {ngay_can_chi}日 | {wl_jieqi} {wl_yuan}元 | {wl_dun}{wl_ju}局"
