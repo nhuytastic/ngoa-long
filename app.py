@@ -282,18 +282,18 @@ def get_solar_360_day_data(solar_date, tz_hours=7):
     else:
         m = k - 180
         day_in_jq = m % 15
-        if t_curr == "夏至":  # Lặp Ngọ–Mùi
+        if t_curr == "夏至":  # Nhuận Ngọ–Mùi
             if m < 15:
-                wl_jieqi, dun_type, star = "夏至", "阴遁", 9 - (m % 9)
+                wl_jieqi, dun_type, star = "夏至", "阳遁", (m % 9) + 1
             elif m < 30:
                 wl_jieqi, dun_type, star = "小暑", "阴遁", (3 - (m - 15) - 1) % 9 + 1
             elif m < 45:
                 wl_jieqi, dun_type, star = "大暑", "阴遁", (6 - (m - 30) - 1) % 9 + 1
             else:
                 wl_jieqi, dun_type, star = "芒种", "阳遁", (4 + (m - 45) - 1) % 9 + 1
-        else:  # Lặp Tý–Sửu
+        else:  # Nhuận Tý–Sửu
             if m < 15:
-                wl_jieqi, dun_type, star = "冬至", "阳遁", (m % 9) + 1
+                wl_jieqi, dun_type, star = "冬至", "阴遁", 9 - (m % 9)
             elif m < 30:
                 wl_jieqi, dun_type, star = "小寒", "阳遁", (7 + (m - 15) - 1) % 9 + 1
             elif m < 45:
