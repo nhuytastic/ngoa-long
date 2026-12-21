@@ -1012,14 +1012,6 @@ if loai_ban == "时家":
     t_new, d_new = get_tiandi_stem_pairs(can_gio_new, chi_gio_str, dun_new, wl_ju_new)[cung_phi_tinh_new]
     t_new_col = evaluate_stem_pair_color(t_new, d_new)
     tiandi_center = (t_new, d_new, t_new_col)
-else:
-    data_new, _, cung_phi_tinh_new, _ = lap_que_wolong(can_new, chi_new, dun_new, day_star_new, day_star_new)
-    dir_hex_data = calculate_direction_hexagrams(data_new, cung_phi_tinh_new, dun_new)
-    day_stars_new_map = {p: data_new[p]['day_star'] for p in range(1, 10)}
-    new_kigaku = evaluate_new_day_kigaku(day_stars_new_map)
-    t_new, d_new = get_tiandi_stem_pairs(can_new, chi_new, dun_new, day_star_new)[cung_phi_tinh_new]
-    t_new_col = evaluate_stem_pair_color(t_new, d_new)
-    tiandi_center = (t_new, d_new, t_new_col)
     solar_gates = {p: data_new[p]['mon'] for p in range(1, 10)}
 else:
     data_new, _, cung_phi_tinh_new, _ = lap_que_wolong(can_new, chi_new, dun_new, day_star_new, day_star_new)
