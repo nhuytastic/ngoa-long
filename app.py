@@ -620,14 +620,14 @@ def calculate_center_hexagram(cung_data, menh_cung, p_circle, sel_hour=None, sel
     hao_idx = None
     final_color = eval_color_map[init_eval]
     if sel_hour is not None and sel_minute is not None:
-        minutes_in_branch = sel_minute if sel_hour % 2 == 1 else (60 + sel_minute)
-        hao_idx = minutes_in_branch // 20  # 0..5 (Hào 1 -> Hào 6)
-        final_bits = list(init_bits)
-        final_bits[hao_idx] = 1 - final_bits[hao_idx]
-        final_lower_tri = BITS_TO_TRIGRAM[tuple(final_bits[:3])]
-        final_upper_tri = BITS_TO_TRIGRAM[tuple(final_bits[3:])]
-        final_eval = EVAL_DICT[final_upper_tri][final_lower_tri]
-        final_color = eval_color_map[final_eval]
+        #minutes_in_branch = sel_minute if sel_hour % 2 == 1 else (60 + sel_minute)
+        #hao_idx = minutes_in_branch // 20  # 0..5 (Hào 1 -> Hào 6)
+        #final_bits = list(init_bits)
+        #final_bits[hao_idx] = 1 - final_bits[hao_idx]
+        #final_lower_tri = BITS_TO_TRIGRAM[tuple(final_bits[:3])]
+        #final_upper_tri = BITS_TO_TRIGRAM[tuple(final_bits[3:])]
+        #final_eval = EVAL_DICT[final_upper_tri][final_lower_tri]
+        #final_color = eval_color_map[final_eval]
 
     return {
         'init_bits': init_bits,
