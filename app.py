@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone, date, time
 import ephem
 import warnings
 import re
+from functools import lru_cache
 
 warnings.filterwarnings('ignore')
 st.set_page_config(page_title="Ngọa Long Kỳ Môn", layout="wide", initial_sidebar_state="collapsed")
@@ -79,6 +80,18 @@ KIGAKU_COMPATIBILITY = {
     6: [1, 2, 7, 8], 7: [1, 2, 6, 8], 8: [2, 6, 7, 9], 9: [2, 3, 4, 8]
 }
 BRANCH_TO_PALACE = {"子": 1, "丑": 8, "寅": 8, "卯": 3, "辰": 4, "巳": 4, "午": 9, "未": 2, "申": 2, "酉": 7, "戌": 6, "亥": 6}
+CAN_CAN_DATA = {
+    '甲':{'甲':'吉','乙':'吉','丙':'吉','丁':'吉','戊':'凶','己':'吉','庚':'大凶','辛':'凶','壬':'凶','癸':'吉'},
+    '乙':{'甲':'吉','乙':'凶','丙':'吉','丁':'吉','戊':'吉','己':'吉','庚':'凶','辛':'大凶','壬':'吉','癸':'凶'},
+    '丙':{'甲':'吉','乙':'吉','丙':'凶','丁':'吉','戊':'吉','己':'吉','庚':'大凶','辛':'吉','壬':'吉','癸':'凶'},
+    '丁':{'甲':'吉','乙':'吉','丙':'凶','丁':'吉','戊':'吉','己':'凶','庚':'吉','辛':'凶','壬':'吉','癸':'大凶'},
+    '戊':{'甲':'凶','乙':'吉','丙':'吉','丁':'吉','戊':'凶','己':'凶','庚':'凶','辛':'凶','壬':'吉','癸':'凶'},
+    '己':{'甲':'凶','乙':'吉','丙':'凶','丁':'凶','戊':'吉','己':'凶','庚':'凶','辛':'凶','壬':'凶','癸':'凶'},
+    '庚':{'甲':'大凶','乙':'凶','丙':'大凶','丁':'吉','戊':'凶','己':'大凶','庚':'大凶','辛':'凶','壬':'大凶','癸':'大凶'},
+    '辛':{'甲':'凶','乙':'大凶','丙':'吉','丁':'吉','戊':'凶','己':'凶','庚':'凶','辛':'凶','壬':'凶','癸':'凶'},
+    '壬':{'甲':'凶','乙':'凶','丙':'凶','丁':'吉','戊':'吉','己':'凶','庚':'凶','辛':'吉','壬':'凶','癸':'凶'},
+    '癸':{'甲':'吉','乙':'凶','丙':'吉','丁':'大凶','戊':'吉','己':'凶','庚':'大凶','辛':'凶','壬':'凶','癸':'凶'}
+}
 
 # ==========================================
 # 2. LOGIC LỊCH (NHẬT BÀN 360 NGÀY ÂM LỊCH)
@@ -105,6 +118,7 @@ def calculate_correct_ju(nguyen, can_gio, chi_gio, tiet_khi):
 def get_wushu_dun(day_stem, hour_branch):
     return thien_can[((thien_can.index(day_stem) % 5) * 2 + dia_chi.index(hour_branch)) % 10]
 
+@lru_cache(maxsize=1024)
 def get_custom_lunar_day_data(solar_date):
     """ 360 NGÀY ÂM LỊCH TÍNH CẢ TIẾT KHÍ """
     day_obj = sxtwl.fromSolar(solar_date.year, solar_date.month, solar_date.day)
@@ -204,6 +218,7 @@ def get_tiandi_stem_pairs(can, chi, dun_type, ju_num):
 
     return {i + 1: (thien_row[i], dia_row[i]) for i in range(9)}
 
+@lru_cache(maxsize=256)
 def get_solar_solstice(year, s_type, local_tz):
     if s_type == "DC":
         s = ephem.next_winter_solstice(f"{year}-11-01")
@@ -211,6 +226,7 @@ def get_solar_solstice(year, s_type, local_tz):
         s = ephem.next_summer_solstice(f"{year}-05-01")
     return s.datetime().replace(tzinfo=timezone.utc).astimezone(local_tz).date()
 
+@lru_cache(maxsize=512)
 def get_closest_giap_ty(target_date):
     gt_before, d_before = None, 0
     for i in range(60):
@@ -228,6 +244,7 @@ def get_closest_giap_ty(target_date):
             break
     return gt_before if d_before < d_after else gt_after
 
+@lru_cache(maxsize=1024)
 def get_solar_360_day_data(solar_date, tz_hours=7):
     local_tz = timezone(timedelta(hours=tz_hours))
     day_obj = sxtwl.fromSolar(solar_date.year, solar_date.month, solar_date.day)
@@ -472,18 +489,6 @@ def lap_que_wolong(can_ngay, chi_ngay, dun_type, ju_num, daily_star):
 # 4. MODULE PHÂN TÍCH CAN - MÔN - QUẺ DỊCH
 # ==========================================
 def analyze_wolong_board(cung_data, can_tuan):
-    can_can_data = {
-        '甲':{'甲':'吉','乙':'吉','丙':'吉','丁':'吉','戊':'凶','己':'吉','庚':'大凶','辛':'凶','壬':'凶','癸':'吉'},
-        '乙':{'甲':'吉','乙':'凶','丙':'吉','丁':'吉','戊':'吉','己':'吉','庚':'凶','辛':'大凶','壬':'吉','癸':'凶'},
-        '丙':{'甲':'吉','乙':'吉','丙':'凶','丁':'吉','戊':'吉','己':'吉','庚':'大凶','辛':'吉','壬':'吉','癸':'凶'},
-        '丁':{'甲':'吉','乙':'吉','丙':'凶','丁':'吉','戊':'吉','己':'凶','庚':'吉','辛':'凶','壬':'吉','癸':'大凶'},
-        '戊':{'甲':'凶','乙':'吉','丙':'吉','丁':'吉','戊':'凶','己':'凶','庚':'凶','辛':'凶','壬':'吉','癸':'凶'},
-        '己':{'甲':'凶','乙':'吉','丙':'凶','丁':'凶','戊':'吉','己':'凶','庚':'凶','辛':'凶','壬':'凶','癸':'凶'},
-        '庚':{'甲':'大凶','乙':'凶','丙':'大凶','丁':'吉','戊':'凶','己':'大凶','庚':'大凶','辛':'凶','壬':'大凶','癸':'大凶'},
-        '辛':{'甲':'凶','乙':'大凶','丙':'吉','丁':'吉','戊':'凶','己':'凶','庚':'凶','辛':'凶','壬':'凶','癸':'凶'},
-        '壬':{'甲':'凶','乙':'凶','丙':'凶','丁':'吉','戊':'吉','己':'凶','庚':'凶','辛':'吉','壬':'凶','癸':'凶'},
-        '癸':{'甲':'吉','乙':'凶','丙':'吉','丁':'大凶','戊':'吉','己':'凶','庚':'大凶','辛':'凶','壬':'凶','癸':'凶'}
-    }
     cat_mon = {"休门", "生门", "景门", "开门"}
 
     stem_colors = {i: "#000000" for i in range(1, 10)}
@@ -494,8 +499,8 @@ def analyze_wolong_board(cung_data, can_tuan):
 
         t_can = '甲' if cung_data[p]['thien'] == can_tuan else cung_data[p]['thien']
         d_can = '甲' if cung_data[p]['dia'] == can_tuan else cung_data[p]['dia']
-        if t_can in can_can_data and d_can in can_can_data[t_can]:
-            eval_res = can_can_data[t_can][d_can]
+        if t_can in CAN_CAN_DATA and d_can in CAN_CAN_DATA[t_can]:
+            eval_res = CAN_CAN_DATA[t_can][d_can]
             stem_colors[p] = "#000000" if "凶" in eval_res else "#CC0000"
 
         mon_colors[p] = "#CC0000" if cung_data[p]['mon'] in cat_mon else "#000000"
@@ -699,20 +704,7 @@ def calculate_direction_hexagrams(cung_data, cung_phi_tinh, dun_type):
     return dir_hex_data
 
 def evaluate_stem_pair_color(t_can, d_can):
-    """Tô màu cặp Thiên/Địa Can theo bảng can_can_data của code chính."""
-    can_can_data = {
-        '甲':{'甲':'吉','乙':'吉','丙':'吉','丁':'吉','戊':'凶','己':'吉','庚':'大凶','辛':'凶','壬':'凶','癸':'吉'},
-        '乙':{'甲':'吉','乙':'凶','丙':'吉','丁':'吉','戊':'吉','己':'吉','庚':'凶','辛':'大凶','壬':'吉','癸':'凶'},
-        '丙':{'甲':'吉','乙':'吉','丙':'凶','丁':'吉','戊':'吉','己':'吉','庚':'大凶','辛':'吉','壬':'吉','癸':'凶'},
-        '丁':{'甲':'吉','乙':'吉','丙':'凶','丁':'吉','戊':'吉','己':'凶','庚':'吉','辛':'凶','壬':'吉','癸':'大凶'},
-        '戊':{'甲':'凶','乙':'吉','丙':'吉','丁':'吉','戊':'凶','己':'凶','庚':'凶','辛':'凶','壬':'吉','癸':'凶'},
-        '己':{'甲':'凶','乙':'吉','丙':'凶','丁':'凶','戊':'吉','己':'凶','庚':'凶','辛':'凶','壬':'凶','癸':'凶'},
-        '庚':{'甲':'大凶','乙':'凶','丙':'大凶','丁':'吉','戊':'凶','己':'大凶','庚':'大凶','辛':'凶','壬':'大凶','癸':'大凶'},
-        '辛':{'甲':'凶','乙':'大凶','丙':'吉','丁':'吉','戊':'凶','己':'凶','庚':'凶','辛':'凶','壬':'凶','癸':'凶'},
-        '壬':{'甲':'凶','乙':'凶','丙':'凶','丁':'吉','戊':'吉','己':'凶','庚':'凶','辛':'吉','壬':'凶','癸':'凶'},
-        '癸':{'甲':'吉','乙':'凶','丙':'吉','丁':'大凶','戊':'吉','己':'凶','庚':'大凶','辛':'凶','壬':'凶','癸':'凶'}
-    }
-    eval_res = can_can_data.get(t_can, {}).get(d_can, '')
+    eval_res = CAN_CAN_DATA.get(t_can, {}).get(d_can, '')
     return "#000000" if "凶" in eval_res else "#CC0000"
 
 def evaluate_new_hour_kigaku(day_center_star, hour_stars_map):
