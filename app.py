@@ -792,7 +792,7 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
         
         .center-stems {{ position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; }}
         
-        .bottom-right-panel {{ position: absolute; bottom: 1.5cqw; right: 1.5cqw; display: flex; flex-direction: row; align-items: center; gap: 1.2cqw; }}
+        .bottom-right-panel {{ position: absolute; bottom: 1.5cqw; right: 1.5cqw; display: flex; flex-direction: row; align-items: flex-end; gap: 1.2cqw; }}
     </style>
 
     <div class="responsive-container">
@@ -800,15 +800,21 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
     """
 
     def build_hex_bars(bits, color, hao_idx=None, final_color=None):
-        """Chỉ vẽ 6 vạch hào (bỏ số quẻ & tên quẻ), giữ màu hào động nếu có."""
-        lines_html = ""
-        for idx, b in enumerate(bits):
+        """6 vạch hào: mỗi quái (3 hào) đúng 5.5cqw × 5.5cqw, cách nhau 0.5cqw (tổng cao 11.5cqw = Thiên/Địa Can)."""
+        def render_line(idx, b):
             bar_color = final_color if (hao_idx is not None and idx == hao_idx and final_color) else color
             if b == 1:
-                lines_html += f"<div style='flex: 1; display: flex; align-items: center; width: 100%;'><div style='width: 100%; height: 0.7cqw; background-color: {bar_color};'></div></div>"
-            else:
-                lines_html += f"<div style='flex: 1; display: flex; align-items: center; justify-content: space-between; width: 100%;'><div style='width: 42%; height: 0.7cqw; background-color: {bar_color};'></div><div style='width: 42%; height: 0.7cqw; background-color: {bar_color};'></div></div>"
-        return f"<div style='display: flex; flex-direction: column-reverse; height: 6.5cqw; width: 5.5cqw;'>{lines_html}</div>"
+                return f"<div style='flex: 1; display: flex; align-items: center; width: 100%;'><div style='width: 100%; height: 1.0cqw; background-color: {bar_color};'></div></div>"
+            return f"<div style='flex: 1; display: flex; align-items: center; justify-content: space-between; width: 100%;'><div style='width: 42%; height: 1.0cqw; background-color: {bar_color};'></div><div style='width: 42%; height: 1.0cqw; background-color: {bar_color};'></div></div>"
+
+        lower_html = "".join(render_line(i, bits[i]) for i in range(3))      # Hào 1 -> 3 (Hạ quái)
+        upper_html = "".join(render_line(i, bits[i]) for i in range(3, 6))   # Hào 4 -> 6 (Thượng quái)
+        return (
+            f"<div style='display: flex; flex-direction: column-reverse; gap: 0.5cqw; height: 11.5cqw; width: 5.5cqw;'>"
+            f"<div style='display: flex; flex-direction: column-reverse; height: 5.5cqw; width: 100%;'>{lower_html}</div>"
+            f"<div style='display: flex; flex-direction: column-reverse; height: 5.5cqw; width: 100%;'>{upper_html}</div>"
+            f"</div>"
+        )
 
     html += '<table class="qmdj-table">'
     for row in luoi_lac_thu:
