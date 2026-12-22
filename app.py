@@ -767,10 +767,11 @@ def evaluate_new_day_kigaku(day_stars_map):
 def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, kigaku_data, tdn_data=None, loai_ban="日家", cung_status=None, dir_hex_data=None, new_kigaku=None, tiandi_center=None, solar_gates=None):
     luoi_lac_thu = [[4, 9, 2], [3, 5, 7], [8, 1, 6]]
     GATE_SHORT = {"休门": "休", "生门": "生", "伤门": "伤", "杜门": "杜", "景门": "景", "死门": "死", "惊门": "惊", "开门": "开"}
+    CAT_MON = {"休门", "生门", "景门", "开门"}
     
     tbl_w, tbl_h = "100%", "100%"
     f_can = "5.5cqw"       
-    f_k_star = "5.5cqw"    
+    f_k_star = "6.5cqw"    
         
     html = f"""
     <style>
@@ -781,35 +782,33 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
         .qmdj-table {{ border-collapse: collapse; width: {tbl_w}; height: {tbl_h}; table-layout: fixed; background: #fff; z-index: 2; }}
         .qmdj-td {{ border: 1px solid #aaa; width: 33.33%; position: relative; vertical-align: top; padding: 1.5cqw; }}
         
-        .top-left-kigaku {{ position: absolute; top: 1.5cqw; left: 1.5cqw; display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; }}
         .k-star {{ font-size: {f_k_star}; font-weight: bold; text-align: center; line-height: 1; }}
+        .top-left-kigaku {{ position: absolute; top: 1.5cqw; left: 1.5cqw; }}
+        .bottom-left-kigaku {{ position: absolute; bottom: 1.5cqw; left: 1.5cqw; }}
         
-        .top-right-stems {{ position: absolute; top: 1.5cqw; right: 1.5cqw; display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; }}
+        .top-right-panel {{ position: absolute; top: 1.5cqw; right: 1.5cqw; display: flex; flex-direction: row; align-items: flex-end; gap: 1.2cqw; }}
+        .stems-col {{ display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; }}
+        .mon-char {{ font-size: {f_can}; font-weight: bold; line-height: 1; }}
         
-        .bottom-left-gates {{ position: absolute; bottom: 1.5cqw; left: 1.5cqw; display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; font-size: {f_can}; font-weight: bold; line-height: 1; }}
+        .center-stems {{ position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; }}
+        
+        .bottom-right-panel {{ position: absolute; bottom: 1.5cqw; right: 1.5cqw; display: flex; flex-direction: row; align-items: center; gap: 1.2cqw; }}
     </style>
 
     <div class="responsive-container">
         <div class="qmdj-wrapper">
     """
 
-    def build_hex_block(bits, num, name, color, hao_idx=None, final_color=None):
+    def build_hex_bars(bits, color, hao_idx=None, final_color=None):
+        """Chỉ vẽ 6 vạch hào (bỏ số quẻ & tên quẻ), giữ màu hào động nếu có."""
         lines_html = ""
         for idx, b in enumerate(bits):
             bar_color = final_color if (hao_idx is not None and idx == hao_idx and final_color) else color
             if b == 1:
-                lines_html += f"<div style='flex: 1; display: flex; align-items: center; width: 100%;'><div style='width: 100%; height: 0.9cqw; background-color: {bar_color};'></div></div>"
+                lines_html += f"<div style='flex: 1; display: flex; align-items: center; width: 100%;'><div style='width: 100%; height: 0.7cqw; background-color: {bar_color};'></div></div>"
             else:
-                lines_html += f"<div style='flex: 1; display: flex; align-items: center; justify-content: space-between; width: 100%;'><div style='width: 42%; height: 0.9cqw; background-color: {bar_color};'></div><div style='width: 42%; height: 0.9cqw; background-color: {bar_color};'></div></div>"
-        return (
-            f"<div style='display: flex; flex-direction: row; align-items: stretch; height: 100%; gap: 0.4cqw;'>"
-            f"<div style='display: flex; flex-direction: column; height: 100%; align-items: flex-end; color: {color}; font-weight: bold;'>"
-            f"<div style='height: 50%; display: flex; align-items: center; justify-content: flex-end; font-size: 2.9cqw; line-height: 1;'>{num}</div>"
-            f"<div style='height: 50%; display: flex; align-items: center; justify-content: flex-end; font-size: 2.9cqw; line-height: 1; white-space: nowrap;'>{name}</div>"
-            f"</div>"
-            f"<div style='display: flex; flex-direction: column-reverse; height: 100%; width: 4.2cqw;'>{lines_html}</div>"
-            f"</div>"
-        )
+                lines_html += f"<div style='flex: 1; display: flex; align-items: center; justify-content: space-between; width: 100%;'><div style='width: 42%; height: 0.7cqw; background-color: {bar_color};'></div><div style='width: 42%; height: 0.7cqw; background-color: {bar_color};'></div></div>"
+        return f"<div style='display: flex; flex-direction: column-reverse; height: 6.5cqw; width: 5.5cqw;'>{lines_html}</div>"
 
     html += '<table class="qmdj-table">'
     for row in luoi_lac_thu:
@@ -825,66 +824,76 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
             
             t_style = f"font-weight: bold; color: {base_color}; font-size: {f_can}; text-decoration: {t_decor}; text-underline-offset: 3px; text-decoration-thickness: 2px; line-height: 1;"
             d_style = f"font-weight: bold; color: {base_color}; font-size: {f_can}; text-decoration: {d_decor}; text-underline-offset: 3px; text-decoration-thickness: 2px; line-height: 1;"
-            stems_html = f'<div class="top-right-stems"><div style="{t_style}">{t_can}</div><div style="{d_style}">{d_can}</div></div>'
 
+            # Góc trên trái: Cửu Tinh Lịch Âm
             ds_val, ds_col = k_d['stars']['d']
             ds_decor = "underline" if k_d.get('honmei') else "none"
             ds_style = f"color:{ds_col}; text-decoration:{ds_decor}; text-decoration-color:#000000; text-underline-offset:3px; text-decoration-thickness:2px;"
-            new_k_row = ""
+            top_left_html = f'<div class="top-left-kigaku"><div class="k-star" style="{ds_style}">{ds_val}</div></div>'
+
+            # Góc dưới trái: Cửu Tinh Lịch Dương
+            bottom_left_html = ""
             if new_kigaku and p in new_kigaku:
                 ns_val, ns_col, ns_red_ul = new_kigaku[p]
                 ns_decor = "underline" if ns_red_ul else "none"
                 ns_style = f"color:{ns_col}; text-decoration:{ns_decor}; text-decoration-color:#CC0000; text-underline-offset:3px; text-decoration-thickness:2px;"
-                new_k_row = f'<div class="k-star" style="{ns_style}">{ns_val}</div>'
-            kigaku_html = f'<div class="top-left-kigaku"><div class="k-star" style="{ds_style}">{ds_val}</div>{new_k_row}</div>'
+                bottom_left_html = f'<div class="bottom-left-kigaku"><div class="k-star" style="{ns_style}">{ns_val}</div></div>'
 
             if p == 5:
+                # Chính giữa Trung Cung: Thiên/Địa Can Lịch Âm
+                center_stems_html = f'<div class="center-stems"><div style="{t_style}">{t_can}</div><div style="{d_style}">{d_can}</div></div>'
+
+                # Góc trên phải Trung Cung: cặp Thiên/Địa Can Lịch Dương (中宫天地干)
                 td_html = ""
                 if tiandi_center:
                     td_t, td_d, td_col = tiandi_center
                     td_html = (
-                        f"<div style='position: absolute; bottom: 1.5cqw; left: 1.5cqw; "
+                        f"<div style='position: absolute; top: 1.5cqw; right: 1.5cqw; "
                         f"display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; "
                         f"color: {td_col}; font-size: {f_can}; line-height: 1; font-weight: bold;'>"
                         f"<div>{td_t}</div><div>{td_d}</div></div>"
                     )
 
+                # Góc dưới phải Trung Cung: chỉ 6 vạch hào Quẻ Dịch Trung Cung (giữ hào động 20 phút)
                 center_hex_html = ""
                 if loai_ban == "时家" and center_hex:
-                    init_block = build_hex_block(
+                    init_bars = build_hex_bars(
                         center_hex['init_bits'],
-                        center_hex['init_num'],
-                        center_hex['init_name'],
                         center_hex['init_color'],
                         center_hex.get('hao_idx'),
                         center_hex.get('final_color')
                     )
+                    center_hex_html = f"<div class='bottom-right-panel'>{init_bars}</div>"
 
-                    center_hex_html = (
-                        f"<div style='position: absolute; bottom: 1.5cqw; right: 1.8cqw; height: 11.5cqw; display: flex; flex-direction: row; align-items: stretch;'>"
-                        f"{init_block}"
-                        f"</div>"
-                    )
-
-                html += f'<td class="qmdj-td">{kigaku_html}{stems_html}{td_html}{center_hex_html}</td>'
+                html += f'<td class="qmdj-td">{top_left_html}{bottom_left_html}{center_stems_html}{td_html}{center_hex_html}</td>'
             else:
+                # Góc trên phải: Môn Lịch Âm bên trái Địa Bàn Can + Thiên/Địa Can Lịch Âm
                 mon_am = d.get('mon', '')
                 mon_am_col = mon_colors.get(p, "#000000")
                 mon_am_short = GATE_SHORT.get(mon_am, mon_am)
+                top_right_html = (
+                    f"<div class='top-right-panel'>"
+                    f"<div class='mon-char' style='color:{mon_am_col};'>{mon_am_short}</div>"
+                    f"<div class='stems-col'><div style='{t_style}'>{t_can}</div><div style='{d_style}'>{d_can}</div></div>"
+                    f"</div>"
+                )
+
+                # Góc dưới phải: Môn Lịch Dương (Đỏ/Đen) + 6 vạch hào Quẻ Dịch Lịch Dương (bỏ số & tên)
                 mon_duong = solar_gates.get(p, "") if solar_gates else ""
                 mon_duong_short = GATE_SHORT.get(mon_duong, mon_duong)
-                gates_html = f'<div class="bottom-left-gates"><div style="color:{mon_am_col};">{mon_am_short}</div><div style="color:#666666;">{mon_duong_short}</div></div>'
-
-                dir_hex_html = ""
+                mon_duong_col = "#CC0000" if mon_duong in CAT_MON else "#000000"
+                dir_bars = ""
                 if dir_hex_data and p in dir_hex_data:
                     dh = dir_hex_data[p]
-                    dir_block = build_hex_block(dh['bits'], dh['num'], dh['name'], dh['color'])
-                    dir_hex_html = (
-                        f"<div style='position: absolute; bottom: 1.5cqw; right: 1.8cqw; height: 11.5cqw; display: flex; flex-direction: row; align-items: stretch;'>"
-                        f"{dir_block}"
-                        f"</div>"
-                    )
-                html += f'<td class="qmdj-td">{kigaku_html}{stems_html}{gates_html}{dir_hex_html}</td>'
+                    dir_bars = build_hex_bars(dh['bits'], dh['color'])
+                bottom_right_html = (
+                    f"<div class='bottom-right-panel'>"
+                    f"<div class='mon-char' style='color:{mon_duong_col};'>{mon_duong_short}</div>"
+                    f"{dir_bars}"
+                    f"</div>"
+                )
+
+                html += f'<td class="qmdj-td">{top_left_html}{bottom_left_html}{top_right_html}{bottom_right_html}</td>'
         html += "</tr>"
     html += "</table></div></div>"
     return html
@@ -1049,6 +1058,7 @@ huong_list = {"": None, "坎 (345 - 15)": 1, "艮 (15 - 75)": 8, "震 (75 - 105)
 
 can_list = ["", "甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 mon_list = ["", "休门", "生门", "伤门", "杜门", "景门", "死门", "惊门", "开门"]
+CAT_MON_SCAN = {"休门", "生门", "景门", "开门"}
 
 def fmt_scan_stem(raw_can, tuan_can):
     """Chỉ đổi hiển thị Tuần Thủ thành 甲 ở kết quả Dụng Sự."""
@@ -1067,7 +1077,7 @@ with st.container():
     
     # HÀNG 2: Thiên Thời -> Nhân Hòa -> Địa Lợi -> Nhật Bàn -> Cát Thời
     _, c11, c12, c_dialoi, c13, c15, _ = st.columns([0.1, 1, 1, 1, 1, 1, 0.1])
-    loc_thien_thoi = c11.selectbox("天时 (Thiên Thời)", options=["", "吉"])
+    loc_thien_thoi = c11.selectbox("天时 (Thiên Thời)", options=["", "十干", "八门", "两者"])
     
     options_nhan_hoa = ["", "个人", "通用", "两者"] if loai_ban == "时家" else ["", "个人"]
     loc_nhan_hoa = c12.selectbox("人和 (Nhân Hòa)", options=options_nhan_hoa)
@@ -1083,7 +1093,7 @@ with st.container():
 if st.button("TÌM KIẾM", use_container_width=True):
     with st.spinner('Đang quét dữ liệu tương lai...'):
         results = []
-        max_limit = 365 if loai_ban == "日家" else 4380 
+        max_limit = 365 if loai_ban == "日家" else 4380
         
         if loai_ban == "时家":
             if user_dt.hour % 2 == 0: current_scan_dt = (user_dt - timedelta(hours=1)).replace(minute=0, second=0)
@@ -1169,16 +1179,15 @@ if st.button("TÌM KIẾM", use_container_width=True):
             breaker_chi_scan = chi_ngay_scan if loai_ban == "日家" else chi_gio_scan
             kigaku_data_scan = evaluate_kigaku_formations(user_birth_star, cung_day_stars_scan, breaker_chi_scan, loai_ban)
 
-            # LẬP NHẬT BÀN NGẦM (KHI LỌC CÁT NHẬT)
+            # LẬP NHẬT BÀN NGẦM (KHI LỌC CÁT NHẬT: can âm cát + nhân hòa cá nhân âm + quẻ dịch dương cát/bình)
             day_stem_colors_scan = {}
-            day_mon_colors_scan = {}
             day_kigaku_scan = {}
             day_dir_hex_scan = {}
             if loai_ban == "时家" and loc_cat_nhat == "吉":
                 day_wl_ju = day_star_s
                 day_scan_data, _, _, _ = lap_que_wolong(can_ngay_scan, chi_ngay_scan, wl_dun_s, day_wl_ju, day_star_s)
                 day_can_tuan_leader = get_xun_leader(can_ngay_scan, chi_ngay_scan)
-                day_stem_colors_scan, day_mon_colors_scan = analyze_wolong_board(day_scan_data, day_can_tuan_leader)
+                day_stem_colors_scan, _ = analyze_wolong_board(day_scan_data, day_can_tuan_leader)
                 
                 day_cung_day_stars = {p: day_scan_data[p]['day_star'] for p in range(1, 10)}
                 day_kigaku_scan = evaluate_kigaku_formations(b_day_star, day_cung_day_stars, chi_ngay_scan, "日家")
@@ -1198,9 +1207,11 @@ if st.button("TÌM KIẾM", use_container_width=True):
                 if loc_dia_can and d_chk != loc_dia_can: return False
                 if loc_mon and d['mon'] != loc_mon: return False
                     
-                # 2. LỌC THIÊN THỜI (Lịch Âm)
-                if loc_thien_thoi == "吉":
+                # 2. LỌC THIÊN THỜI (十干 = Can Âm / 八门 = Môn Âm / 两者 = cả hai)
+                if loc_thien_thoi in ("十干", "两者"):
                     if stem_colors_scan.get(p, "#000000") == "#000000": return False
+                if loc_thien_thoi in ("八门", "两者"):
+                    if mon_colors_scan.get(p, "#000000") == "#000000": return False
                     
                 # 3. LỌC NHÂN HÒA (个人 = Lịch Âm / 通用 = Lịch Dương / 两者 = cả hai)
                 if loc_nhan_hoa in ("个人", "两者"):
@@ -1210,17 +1221,16 @@ if st.button("TÌM KIẾM", use_container_width=True):
                     _, new_k_col, _ = new_kigaku_scan[p]
                     if new_k_col != "#CC0000": return False
 
-                # 4. LỌC ĐỊA LỢI (易经 = Lịch Dương / 八门 = Lịch Âm / 两者 = cả hai)
+                # 4. LỌC ĐỊA LỢI (易经 = Quẻ Dịch Dương cát/bình / 八门 = Bát Môn Dương cát / 两者 = cả hai)
                 if loc_dia_loi in ("易经", "两者"):
                     dh_p = dir_hex_scan.get(p) if dir_hex_scan else None
                     if not dh_p or dh_p['eval'] not in ("〇", "△"): return False
                 if loc_dia_loi in ("八门", "两者"):
-                    if mon_colors_scan.get(p, "#000000") == "#000000": return False
+                    if not data_new_scan or data_new_scan[p]['mon'] not in CAT_MON_SCAN: return False
 
-                # 5. LỌC CÁT NHẬT (Thiên Địa Can + Nhân Hòa + Bát Môn Lịch Âm + Quẻ Dịch Lịch Dương cát/bình)
+                # 5. LỌC CÁT NHẬT (Can Âm cát + Nhân Hòa cá nhân Âm + Quẻ Dịch Dương cát/bình)
                 if loai_ban == "时家" and loc_cat_nhat == "吉":
                     if day_stem_colors_scan.get(p, "#000000") == "#000000": return False
-                    if day_mon_colors_scan.get(p, "#000000") == "#000000": return False
                     _, day_k_col = day_kigaku_scan[p]['stars']['d']
                     if day_k_col == "#000000": return False
                     day_dh_p = day_dir_hex_scan.get(p)
@@ -1247,6 +1257,7 @@ if st.button("TÌM KIẾM", use_container_width=True):
                 res_mon = scan_data[target_palace]['mon']
                 res_mon_col = mon_colors_scan.get(target_palace, "#000000")
                 res_new_mon = data_new_scan[target_palace]['mon'] if data_new_scan else ""
+                res_new_mon_col = "#CC0000" if res_new_mon in CAT_MON_SCAN else "#000000"
                 res_thien_disp = fmt_scan_stem(scan_data[target_palace]['thien'], can_tuan_scan)
                 res_dia_disp = fmt_scan_stem(scan_data[target_palace]['dia'], can_tuan_scan)
                 res_stem_col = stem_colors_scan.get(target_palace, "#000000")
@@ -1287,6 +1298,7 @@ if st.button("TÌM KIẾM", use_container_width=True):
                     
                     d_mon = day_scan_data[target_palace]['mon']
                     d_new_mon = day_new_out_data[target_palace]['mon']
+                    d_new_mon_col = "#CC0000" if d_new_mon in CAT_MON_SCAN else "#000000"
                     d_thien_disp = fmt_scan_stem(day_scan_data[target_palace]['thien'], day_can_tuan)
                     d_dia_disp = fmt_scan_stem(day_scan_data[target_palace]['dia'], day_can_tuan)
                     
@@ -1303,7 +1315,7 @@ if st.button("TÌM KIẾM", use_container_width=True):
                         ddh = day_dir_hex_out[target_palace]
                         day_dir_hex_html = f" | <span style='color:{ddh['color']}; font-weight:bold;'>{ddh['num']} {ddh['name']}</span>"
 
-                    day_new_mon_html = f" | <span style='color:#666666; font-weight:bold;'>{d_new_mon}</span>" if d_new_mon else ""
+                    day_new_mon_html = f" | <span style='color:{d_new_mon_col}; font-weight:bold;'>{d_new_mon}</span>" if d_new_mon else ""
 
                     dt_new, dd_new = get_tiandi_stem_pairs(can_new_s, chi_new_s, dun_new_s, day_star_new_s)[day_cung_phi_tinh_new_out]
                     dt_new_col = evaluate_stem_pair_color(dt_new, dd_new)
@@ -1316,14 +1328,14 @@ if st.button("TÌM KIẾM", use_container_width=True):
                 if loai_ban == "时家" and center_hex_scan:
                     res_hex_html = f" | <span style='color:{center_hex_scan['init_color']}; font-weight:bold;'>{center_hex_scan['init_num']} {center_hex_scan['init_name']}</span>"
 
-                results.append((time_str, c_str, ten_cung, kigaku_result_html, res_mon, res_mon_col, res_new_mon, day_board_html, res_stems_html, dir_hex_html, td_res_html, res_hex_html))
+                results.append((time_str, c_str, ten_cung, kigaku_result_html, res_mon, res_mon_col, res_new_mon, res_new_mon_col, day_board_html, res_stems_html, dir_hex_html, td_res_html, res_hex_html))
 
         if results:
             st.success(f"**TÌM THẤY {len(results)} KẾT QUẢ:**")
-            for idx, (t_str, canchi_str, cung_str, kigaku_html, m_name, m_col, nm_name, day_board_html, stems_html, dir_hex_html, td_html, hex_html) in enumerate(results):
+            for idx, (t_str, canchi_str, cung_str, kigaku_html, m_name, m_col, nm_name, nm_col, day_board_html, stems_html, dir_hex_html, td_html, hex_html) in enumerate(results):
                 h_text = f" | Hướng: {cung_str}" if cung_str else ""
                 mon_html = f" | <span style='color:{m_col}; font-weight:bold;'>{m_name}</span>"
-                nm_html = f" | <span style='color:#666666; font-weight:bold;'>{nm_name}</span>" if nm_name else ""
+                nm_html = f" | <span style='color:{nm_col}; font-weight:bold;'>{nm_name}</span>" if nm_name else ""
                 
                 if loai_ban == "时家":
                     st.markdown(f"{idx+1}. {t_str}{h_text} | {stems_html}{mon_html}{dir_hex_html}{nm_html}{kigaku_html}{td_html}{hex_html}", unsafe_allow_html=True)
