@@ -858,8 +858,8 @@ def render_html_table(cung_data, center_hex, stem_colors, mon_colors, can_tuan, 
                     init_bars = build_hex_bars(
                         center_hex['init_bits'],
                         center_hex['init_color'],
-                        center_hex.get('hao_idx'),
-                        center_hex.get('final_color')
+                        #center_hex.get('hao_idx'),
+                        #center_hex.get('final_color')
                     )
                     center_hex_html = f"<div class='bottom-right-panel'>{init_bars}</div>"
 
